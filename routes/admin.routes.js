@@ -40,4 +40,8 @@ router.patch ('/attendance/justify',   ctrl.justifyAbsence);
 router.put   ('/teachers/:id',         ctrl.updateTeacher);
 router.post  ('/teacher-assignments',  ctrl.assignTeacher);
 
+router.get('/students/:id/grades',   ctrl.getStudentGrades);
+router.get('/students/:id/absences', ctrl.getStudentAbsences);
+router.get('/students/:id/payments', ctrl.getStudentPayments);
+
 module.exports = router;

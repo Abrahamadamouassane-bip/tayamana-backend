@@ -129,19 +129,19 @@ exports.login = async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return sendErrors(res, errors);
 
-  const { login, password } = req.body;
+  const { phone, password } = req.body;
 
   try {
     const [rows] = await pool.query(
       `SELECT id, full_name, role, password_hash, is_active, is_first_login
        FROM users
-       WHERE phone = ? OR full_name = ?`,
-      [login.trim(), login.trim()]
+       WHERE phone = ?`,
+      [phone.trim()]
     );
 
     const invalid = {
       success: false,
-      message: 'Identifiant ou mot de passe incorrect.',
+      message: 'Numéro de téléphone ou mot de passe incorrect.',
     };
 
     if (rows.length === 0) return res.status(401).json(invalid);
@@ -169,7 +169,10 @@ exports.login = async (req, res) => {
     const refreshToken = generateRefreshToken(user.id);
 
     await pool.query(
-      `UPDATE users SET refresh_token = ?, last_login = NOW() WHERE id = ?`,
+      `UPDATE users
+       SET refresh_token = ?,
+           last_login    = NOW()
+       WHERE id = ?`,
       [refreshToken, user.id]
     );
 
@@ -178,7 +181,11 @@ exports.login = async (req, res) => {
       data: {
         token,
         refreshToken,
-        user: { id: user.id, name: user.full_name, role: user.role },
+        user: {
+          id:   user.id,
+          name: user.full_name,
+          role: user.role,
+        },
       },
     });
   } catch (err) {

@@ -415,3 +415,60 @@ exports.assignTeacher = async (req, res) => {
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
   }
 };
+
+exports.getStudentGrades = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        g.subject,
+        g.trimester,
+        ROUND(SUM(g.value * g.coefficient) / SUM(g.coefficient), 2) AS average,
+        MAX(g.value) AS max_grade,
+        MIN(g.value) AS min_grade,
+        COUNT(g.id)  AS grade_count
+      FROM grades g
+      JOIN school_years sy ON g.school_year_id = sy.id AND sy.is_active = 1
+      WHERE g.student_id = ?
+      GROUP BY g.subject, g.trimester
+      ORDER BY g.subject
+    `, [req.params.id]);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.getStudentAbsences = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        a.id, a.date, a.status, a.reason,
+        u.full_name AS teacher_name
+      FROM attendance a
+      JOIN users u ON a.marked_by = u.id
+      WHERE a.student_id = ?
+        AND a.status IN ('absent', 'late', 'excused')
+      ORDER BY a.date DESC
+    `, [req.params.id]);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.getStudentPayments = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        p.id, p.amount, p.tranche, p.payment_date, p.payment_method,
+        sy.label AS school_year
+      FROM payments p
+      JOIN school_years sy ON p.school_year_id = sy.id
+      WHERE p.student_id = ?
+      ORDER BY p.payment_date DESC
+    `, [req.params.id]);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
