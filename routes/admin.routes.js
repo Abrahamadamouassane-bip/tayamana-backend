@@ -26,4 +26,18 @@ router.get   ('/school-years',         ctrl.getSchoolYears);
 router.post  ('/school-years',         ctrl.createSchoolYear);
 router.post  ('/school-years/promote', ctrl.promoteStudents);
 
+// Notifications
+router.get   ('/notices',              ctrl.getNotices);
+router.post  ('/notices',              ctrl.createNotice);
+router.put   ('/notices/:id',          ctrl.updateNotice);
+router.delete('/notices/:id',          ctrl.deleteNotice);
+router.patch ('/notices/:id/toggle',   ctrl.toggleNotice);
+
+// Absences
+router.patch ('/attendance/justify',   ctrl.justifyAbsence);
+
+// Enseignants
+router.put   ('/teachers/:id',         ctrl.updateTeacher);
+router.post  ('/teacher-assignments',  ctrl.assignTeacher);
+
 module.exports = router;

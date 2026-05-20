@@ -320,3 +320,110 @@ exports.promoteStudents = async (req, res) => {
     conn.release();
   }
 };
+// ── NOTIFICATIONS ─────────────────────────────────────────
+exports.getNotices = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT n.*, u.full_name AS author
+      FROM notices n
+      JOIN users u ON n.published_by = u.id
+      ORDER BY n.created_at DESC
+    `);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.createNotice = async (req, res) => {
+  const { title, content, type, targetRole, isActive } = req.body;
+  try {
+    const [result] = await pool.query(`
+      INSERT INTO notices (title, content, type, target_role, is_active, published_by)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `, [title, content, type || 'info', targetRole || 'all', isActive ?? 1, req.user.id]);
+    res.status(201).json({ success: true, data: { id: result.insertId } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.updateNotice = async (req, res) => {
+  const { title, content, type, targetRole, isActive } = req.body;
+  try {
+    await pool.query(`
+      UPDATE notices
+      SET title = ?, content = ?, type = ?, target_role = ?, is_active = ?
+      WHERE id = ?
+    `, [title, content, type, targetRole, isActive ?? 1, req.params.id]);
+    res.json({ success: true, message: 'Notification mise à jour.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.deleteNotice = async (req, res) => {
+  try {
+    await pool.query(`DELETE FROM notices WHERE id = ?`, [req.params.id]);
+    res.json({ success: true, message: 'Notification supprimée.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.toggleNotice = async (req, res) => {
+  const { isActive } = req.body;
+  try {
+    await pool.query(`UPDATE notices SET is_active = ? WHERE id = ?`, [isActive, req.params.id]);
+    res.json({ success: true, message: 'Statut mis à jour.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+// ── JUSTIFIER ABSENCE ─────────────────────────────────────
+exports.justifyAbsence = async (req, res) => {
+  const { studentId, classId, date, reason } = req.body;
+  try {
+    await pool.query(`
+      UPDATE attendance
+      SET status = 'excused', reason = ?
+      WHERE student_id = ? AND class_id = ? AND date = ?
+    `, [reason, studentId, classId, date]);
+    res.json({ success: true, message: 'Absence justifiée.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+// ── MODIFIER ENSEIGNANT ───────────────────────────────────
+exports.updateTeacher = async (req, res) => {
+  const { fullName, subject, isTutor, tutorType, tutorHourlyRate, tutorAvailability } = req.body;
+  try {
+    await pool.query(`
+      UPDATE users
+      SET full_name = ?, subject = ?, is_tutor = ?,
+          tutor_type = ?, tutor_hourly_rate = ?, tutor_availability = ?,
+          updated_at = NOW()
+      WHERE id = ? AND role = 'teacher'
+    `, [fullName, subject, isTutor || 0, tutorType || null, tutorHourlyRate || null, tutorAvailability || null, req.params.id]);
+    res.json({ success: true, message: 'Enseignant mis à jour.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+// ── AFFECTER ENSEIGNANT À CLASSE ──────────────────────────
+exports.assignTeacher = async (req, res) => {
+  const { teacherId, classId, subject } = req.body;
+  try {
+    await pool.query(`
+      INSERT INTO class_teachers (class_id, teacher_id, subject)
+      VALUES (?, ?, ?)
+      ON DUPLICATE KEY UPDATE subject = VALUES(subject)
+    `, [classId, teacherId, subject]);
+    res.status(201).json({ success: true, message: 'Enseignant affecté.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
