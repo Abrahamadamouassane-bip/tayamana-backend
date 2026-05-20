@@ -15,21 +15,9 @@ const generateCode = (length = 8) => {
 // ── ÉLÈVES ────────────────────────────────────────────────
 exports.getStudents = async (req, res) => {
   try {
-    const [rows] = await pool.query(`
-      SELECT
-        s.id, s.first_name, s.last_name, s.birth_date, s.gender,
-        c.name  AS class_name,
-        c.level,
-        sy.label AS school_year,
-        u.full_name AS parent_name,
-        u.phone     AS parent_phone
-      FROM students s
-      JOIN classes      c  ON s.class_id      = c.id
-      JOIN school_years sy ON c.school_year_id = sy.id
-      LEFT JOIN users   u  ON s.parent_id      = u.id
-      WHERE s.is_active = 1
-      ORDER BY c.name, s.last_name
-    `);
+    const [rows] = await pool.query(
+      `SELECT * FROM student_full WHERE is_active = 1 ORDER BY class_name, last_name`
+    );
     res.json({ success: true, data: rows });
   } catch (err) {
     console.error('getStudents:', err);

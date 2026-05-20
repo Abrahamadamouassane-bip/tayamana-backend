@@ -21,7 +21,7 @@ router.post('/create-password', [
 ], ctrl.createPassword);
 
 router.post('/login', [
-  body('phone').trim().notEmpty(),
+  body('login').trim().notEmpty(),
   body('password').notEmpty(),
 ], ctrl.login);
 
