@@ -472,3 +472,31 @@ exports.getStudentPayments = async (req, res) => {
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
   }
 };
+exports.getParents = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        u.id,
+        u.full_name,
+        u.phone,
+        u.email,
+        u.is_active,
+        u.created_at,
+        COUNT(s.id) AS children_count,
+        GROUP_CONCAT(
+          CONCAT(s.first_name, ' ', s.last_name)
+          ORDER BY s.first_name
+          SEPARATOR ', '
+        ) AS children_names
+      FROM users u
+      LEFT JOIN students s ON s.parent_id = u.id AND s.is_active = 1
+      WHERE u.role = 'parent'
+      ORDER BY u.full_name
+      GROUP BY u.id
+    `);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    console.error('getParents:', err);
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
