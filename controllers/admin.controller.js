@@ -15,8 +15,29 @@ const generateCode = (length = 8) => {
 // ── ÉLÈVES ────────────────────────────────────────────────
 exports.getStudents = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT * FROM student_full WHERE is_active = 1 ORDER BY class_name, last_name`
+    const [rows] = await pool.query(`
+      SELECT
+        s.id,
+        s.first_name,
+        s.last_name,
+        s.birth_date,
+        s.gender,
+        s.is_active,
+        s.parent_id,
+        s.student_user_id,
+        c.id   AS class_id,
+        c.name AS class_name,
+        c.level,
+        sy.label AS school_year,
+        sy.id    AS school_year_id,
+        u.full_name AS parent_name,
+        u.phone     AS parent_phone
+      FROM students s
+      JOIN classes      c  ON s.class_id      = c.id
+      JOIN school_years sy ON c.school_year_id = sy.id
+      LEFT JOIN users   u  ON s.parent_id      = u.id
+      WHERE s.is_active = 1
+      ORDER BY c.name, s.last_name`
     );
     res.json({ success: true, data: rows });
   } catch (err) {
@@ -491,9 +512,15 @@ exports.getParents = async (req, res) => {
       FROM users u
       LEFT JOIN students s ON s.parent_id = u.id AND s.is_active = 1
       WHERE u.role = 'parent'
-      ORDER BY u.full_name
-      GROUP BY u.id
-    `);
+      GROUP BY
+        u.id,
+        u.full_name,
+        u.phone,
+        u.email,
+        u.is_active,
+        u.created_at
+      ORDER BY u.full_name`
+    );
     res.json({ success: true, data: rows });
   } catch (err) {
     console.error('getParents:', err);
