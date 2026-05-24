@@ -26,6 +26,9 @@ router.get   ('/school-years',         ctrl.getSchoolYears);
 router.post  ('/school-years',         ctrl.createSchoolYear);
 router.post  ('/school-years/promote', ctrl.promoteStudents);
 
+router.get ('/settings',     ctrl.getSettings);
+router.put ('/settings',     ctrl.updateSettings);
+
 // Notifications
 router.get   ('/notices',              ctrl.getNotices);
 router.post  ('/notices',              ctrl.createNotice);

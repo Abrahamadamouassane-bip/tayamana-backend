@@ -574,4 +574,67 @@ exports.assignStudentToParent = async (req, res) => {
     console.error('assignStudentToParent:', err);
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
   }
+
+  // ── PARAMÈTRES ────────────────────────────────────────────
+exports.getSettings = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`SELECT setting_key, setting_value FROM school_settings`);
+    const settings = {};
+    rows.forEach(r => { settings[r.setting_key] = r.setting_value; });
+    res.json({ success: true, data: settings });
+  } catch (err) {
+    console.error('getSettings:', err);
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.updateSettings = async (req, res) => {
+  const settings = req.body;
+  const conn     = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const [key, value] of Object.entries(settings)) {
+      await conn.query(`
+        INSERT INTO school_settings (setting_key, setting_value)
+        VALUES (?, ?)
+        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)
+      `, [key, value]);
+    }
+    await conn.commit();
+    res.json({ success: true, message: 'Paramètres sauvegardés.' });
+  } catch (err) {
+    await conn.rollback();
+    console.error('updateSettings:', err);
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  } finally {
+    conn.release();
+  }
+};
+
+exports.changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  try {
+    const [rows] = await pool.query(
+      `SELECT password_hash FROM users WHERE id = ?`,
+      [req.user.id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Utilisateur introuvable.' });
+    }
+    const match = await bcrypt.compare(currentPassword, rows[0].password_hash);
+    if (!match) {
+      return res.status(401).json({ success: false, message: 'Mot de passe actuel incorrect.' });
+    }
+    const hashed = await bcrypt.hash(newPassword, 12);
+    await pool.query(
+      `UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?`,
+      [hashed, req.user.id]
+    );
+    res.json({ success: true, message: 'Mot de passe modifié.' });
+  } catch (err) {
+    console.error('changePassword:', err);
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
 };

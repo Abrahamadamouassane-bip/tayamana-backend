@@ -29,3 +29,8 @@ router.post('/refresh', ctrl.refreshToken);
 router.post('/logout',  authenticate, ctrl.logout);
 
 module.exports = router;
+
+router.post('/change-password', authenticate, [
+  body('currentPassword').notEmpty(),
+  body('newPassword').isLength({ min: 8 }),
+], ctrl.changePassword);
