@@ -574,8 +574,9 @@ exports.assignStudentToParent = async (req, res) => {
     console.error('assignStudentToParent:', err);
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
   }
+};
 
-  // ── PARAMÈTRES ────────────────────────────────────────────
+ // ── PARAMÈTRES ────────────────────────────────────────────
 exports.getSettings = async (req, res) => {
   try {
     const [rows] = await pool.query(`SELECT setting_key, setting_value FROM school_settings`);
@@ -635,6 +636,4 @@ exports.changePassword = async (req, res) => {
     console.error('changePassword:', err);
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
   }
-};
-
 };

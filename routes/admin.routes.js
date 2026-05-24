@@ -48,6 +48,6 @@ router.get('/students/:id/absences', ctrl.getStudentAbsences);
 router.get('/students/:id/payments', ctrl.getStudentPayments);
 router.get('/parents', ctrl.getParents);
 
-module.exports = router;
-
 router.patch('/students/:id/assign-parent', ctrl.assignStudentToParent);
+
+module.exports = router;
