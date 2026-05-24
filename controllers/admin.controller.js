@@ -63,17 +63,33 @@ exports.createStudent = async (req, res) => {
 };
 
 exports.updateStudent = async (req, res) => {
-  const { firstName, lastName, birthDate, gender, classId } = req.body;
+  const { firstName, lastName, birthDate, gender, classId, parentId } = req.body;
   try {
+    // Construction dynamique de la requête
+    const fields = [];
+    const values = [];
+
+    if (firstName !== undefined) { fields.push('first_name = ?');  values.push(firstName); }
+    if (lastName  !== undefined) { fields.push('last_name = ?');   values.push(lastName); }
+    if (birthDate !== undefined) { fields.push('birth_date = ?');  values.push(birthDate || null); }
+    if (gender    !== undefined) { fields.push('gender = ?');      values.push(gender); }
+    if (classId   !== undefined) { fields.push('class_id = ?');    values.push(classId); }
+    if (parentId  !== undefined) { fields.push('parent_id = ?');   values.push(parentId); }
+
+    if (fields.length === 0) {
+      return res.status(400).json({ success: false, message: 'Aucun champ à mettre à jour.' });
+    }
+
+    fields.push('updated_at = NOW()');
+    values.push(req.params.id);
+
     await pool.query(
-      `UPDATE students
-       SET first_name = ?, last_name = ?, birth_date = ?,
-           gender = ?, class_id = ?, updated_at = NOW()
-       WHERE id = ?`,
-      [firstName, lastName, birthDate || null, gender || null, classId, req.params.id]
+      `UPDATE students SET ${fields.join(', ')} WHERE id = ?`,
+      values
     );
     res.json({ success: true, message: 'Élève mis à jour.' });
   } catch (err) {
+    console.error('updateStudent:', err);
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
   }
 };
@@ -424,16 +440,34 @@ exports.updateTeacher = async (req, res) => {
 
 // ── AFFECTER ENSEIGNANT À CLASSE ──────────────────────────
 exports.assignTeacher = async (req, res) => {
-  const { teacherId, classId, subject } = req.body;
+  const { teacherId, classId, subject, isPrincipal } = req.body;
+  const conn = await pool.getConnection();
   try {
-    await pool.query(`
+    await conn.beginTransaction();
+
+    // Si prof principal → met à jour la classe
+    if (isPrincipal) {
+      await conn.query(
+        `UPDATE classes SET teacher_id = ?, updated_at = NOW() WHERE id = ?`,
+        [teacherId, classId]
+      );
+    }
+
+    // Dans tous les cas → enregistre dans class_teachers
+    await conn.query(`
       INSERT INTO class_teachers (class_id, teacher_id, subject)
       VALUES (?, ?, ?)
       ON DUPLICATE KEY UPDATE subject = VALUES(subject)
     `, [classId, teacherId, subject]);
+
+    await conn.commit();
     res.status(201).json({ success: true, message: 'Enseignant affecté.' });
   } catch (err) {
+    await conn.rollback();
+    console.error('assignTeacher:', err);
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  } finally {
+    conn.release();
   }
 };
 
@@ -524,6 +558,20 @@ exports.getParents = async (req, res) => {
     res.json({ success: true, data: rows });
   } catch (err) {
     console.error('getParents:', err);
+    res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+};
+
+exports.assignStudentToParent = async (req, res) => {
+  const { parentId } = req.body;
+  try {
+    await pool.query(
+      `UPDATE students SET parent_id = ?, updated_at = NOW() WHERE id = ?`,
+      [parentId, req.params.id]
+    );
+    res.json({ success: true, message: 'Parent assigné.' });
+  } catch (err) {
+    console.error('assignStudentToParent:', err);
     res.status(500).json({ success: false, message: 'Erreur serveur.' });
   }
 };
