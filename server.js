@@ -1,16 +1,15 @@
-// server.js
-const app                = require('./app');
-const { testConnection } = require('./config/database');
+const app = require('./app');
+const db  = require('./src/config/db');
 
 const PORT = process.env.PORT || 3000;
 
-testConnection()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`✅ Serveur Tayamana démarré sur le port ${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error('❌ Erreur MySQL :', err.message);
+(async () => {
+  try {
+    await db.query('SELECT 1');
+    console.log('✅ Database connected');
+    app.listen(PORT, () => console.log(`🚀 School App API running on port ${PORT}`));
+  } catch (err) {
+    console.error('❌ Database connection failed:', err.message);
     process.exit(1);
-  });
+  }
+})();

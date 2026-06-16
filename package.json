@@ -1,7 +1,7 @@
 {
-  "name": "tayamana-backend",
-  "version": "1.0.0",
-  "description": "Backend API — École Tayamana",
+  "name": "school-app-backend",
+  "version": "2.0.0",
+  "description": "School App — API REST multi-établissement",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

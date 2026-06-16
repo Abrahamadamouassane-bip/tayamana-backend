@@ -1,12 +1,29 @@
 -- ============================================================
--- SCHÉMA SQL COMPLET — École Tayamana
+-- SCHOOL APP — Schéma SQL v2
+-- Compatible MySQL 8.0+
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS tayamana_db
+CREATE DATABASE IF NOT EXISTS school_app
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE tayamana_db;
+USE school_app;
+
+-- ── PARAMÈTRES DE L'ÉTABLISSEMENT ────────────────────────
+CREATE TABLE IF NOT EXISTS school_settings (
+  id           INT           PRIMARY KEY DEFAULT 1,
+  school_name  VARCHAR(150)  NOT NULL DEFAULT 'Mon École',
+  address      VARCHAR(255)  NULL,
+  phone        VARCHAR(30)   NULL,
+  email        VARCHAR(100)  NULL,
+  logo_url     VARCHAR(500)  NULL,
+  currency     VARCHAR(10)   NOT NULL DEFAULT 'FCFA',
+  academic_fee DECIMAL(12,2) NOT NULL DEFAULT 0,
+  updated_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO school_settings (id, school_name, currency) VALUES (1, 'Mon École', 'FCFA')
+  ON DUPLICATE KEY UPDATE id=id;
 
 -- ── ANNÉES SCOLAIRES ──────────────────────────────────────
 CREATE TABLE IF NOT EXISTS school_years (
@@ -32,11 +49,11 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash     VARCHAR(255)  NULL,
   unique_code       VARCHAR(10)   NULL UNIQUE,
   is_first_login    TINYINT(1)    NOT NULL DEFAULT 1,
-  biometric_enabled TINYINT(1)    NOT NULL DEFAULT 0,
+  fcm_token         TEXT          NULL,
   refresh_token     TEXT          NULL,
   last_login        DATETIME      NULL,
   is_active         TINYINT(1)    NOT NULL DEFAULT 1,
-  subject           VARCHAR(100)  NULL,
+  subject           VARCHAR(100)  NULL,       -- pour les enseignants
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_role  (role),
@@ -44,61 +61,32 @@ CREATE TABLE IF NOT EXISTS users (
   INDEX idx_code  (unique_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Compte admin par défaut
--- Téléphone : 0000000001 | Mot de passe : Admin123!
+-- Compte admin par défaut : téléphone 0000000001 | mot de passe Admin123!
 INSERT INTO users (full_name, phone, role, password_hash, is_first_login, is_active)
 VALUES (
-  'Directeur Tayamana',
+  'Directeur',
   '0000000001',
   'admin',
   '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY4gVv.5TkITOu2',
   0,
   1
-);
+) ON DUPLICATE KEY UPDATE id=id;
 
 -- ── CLASSES ───────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS classes (
   id             INT          AUTO_INCREMENT PRIMARY KEY,
   name           VARCHAR(50)  NOT NULL,
   level          ENUM(
-                   'maternelle',
-                   'primaire',
-                   'college_6',
-                   'college_5',
-                   'college_4',
-                   'college_3',
-                   'lycee_seconde',
-                   'lycee_premiere',
-                   'lycee_terminale'
+                   'maternelle','primaire',
+                   'college_6','college_5','college_4','college_3',
+                   'lycee_seconde','lycee_premiere','lycee_terminale'
                  ) NOT NULL,
   section        VARCHAR(10)  NULL,
-  teacher_id     INT          NULL,
   school_year_id INT          NOT NULL,
   is_active      TINYINT(1)   NOT NULL DEFAULT 1,
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (teacher_id)     REFERENCES users(id)         ON DELETE SET NULL,
-  FOREIGN KEY (school_year_id) REFERENCES school_years(id)  ON DELETE CASCADE
+  FOREIGN KEY (school_year_id) REFERENCES school_years(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-INSERT INTO classes (name, level, section, school_year_id) VALUES
-  ('PS',           'maternelle',      'A', 1),
-  ('MS',           'maternelle',      'B', 1),
-  ('GS',           'maternelle',      'A', 1),
-  ('CP',           'primaire',        'A', 1),
-  ('CE1',          'primaire',        'A', 1),
-  ('CE2',          'primaire',        'B', 1),
-  ('CM1',          'primaire',        'A', 1),
-  ('CM2',          'primaire',        'A', 1),
-  ('6ème A',       'college_6',       'A', 1),
-  ('5ème A',       'college_5',       'A', 1),
-  ('5ème B',       'college_5',       'B', 1),
-  ('4ème A',       'college_4',       'A', 1),
-  ('3ème A',       'college_3',       'A', 1),
-  ('3ème B',       'college_3',       'B', 1),
-  ('Seconde A',    'lycee_seconde',   'A', 1),
-  ('Première A',   'lycee_premiere',  'A', 1),
-  ('Terminale A',  'lycee_terminale', 'A', 1);
 
 -- ── ÉLÈVES ────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS students (
@@ -158,13 +146,11 @@ CREATE TABLE IF NOT EXISTS grades (
   trimester      TINYINT(1)     NOT NULL DEFAULT 1,
   graded_at      DATE           NOT NULL DEFAULT (CURRENT_DATE),
   created_at     DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at     DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (student_id)     REFERENCES students(id)     ON DELETE CASCADE,
   FOREIGN KEY (class_id)       REFERENCES classes(id)      ON DELETE RESTRICT,
   FOREIGN KEY (school_year_id) REFERENCES school_years(id) ON DELETE RESTRICT,
   FOREIGN KEY (teacher_id)     REFERENCES users(id)        ON DELETE RESTRICT,
-  INDEX idx_student_subject (student_id, subject),
-  INDEX idx_class_subject   (class_id,   subject)
+  INDEX idx_student_trim (student_id, trimester, school_year_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ── PRÉSENCES ─────────────────────────────────────────────
@@ -180,7 +166,8 @@ CREATE TABLE IF NOT EXISTS attendance (
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
   FOREIGN KEY (class_id)   REFERENCES classes(id)  ON DELETE RESTRICT,
   FOREIGN KEY (marked_by)  REFERENCES users(id)    ON DELETE RESTRICT,
-  UNIQUE KEY uq_attendance (student_id, class_id, date)
+  UNIQUE KEY uq_attendance (student_id, class_id, date),
+  INDEX idx_attendance_date (date, class_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ── DEVOIRS ───────────────────────────────────────────────
@@ -244,9 +231,3 @@ CREATE TABLE IF NOT EXISTS notices (
   created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (published_by) REFERENCES users(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ── INDEX SUPPLÉMENTAIRES ─────────────────────────────────
-CREATE INDEX IF NOT EXISTS idx_grades_trimester ON grades(student_id, trimester, school_year_id);
-CREATE INDEX IF NOT EXISTS idx_attendance_date  ON attendance(date, class_id);
-CREATE INDEX IF NOT EXISTS idx_homework_due     ON homework(due_date, class_id);
-CREATE INDEX IF NOT EXISTS idx_payments_tranche ON payments(student_id, tranche, school_year_id);
